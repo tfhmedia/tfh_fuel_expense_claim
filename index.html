@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fuel Expense Claim Form</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: #f3f4f6;
+      color: #1f2937;
+      margin: 0;
+    }
+    .container { max-width: 900px; margin: 0 auto; padding: 2rem; }
+    .card { background: #fff; border-radius: 1rem; padding: 2rem; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08); }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { border-bottom: 1px solid #e5e7eb; padding: .5rem; text-align: left; }
+    th { background: #f9fafb; font-size: .9rem; color: #6b7280; }
+    input { width: 100%; padding: .5rem; border: 1px solid #d1d5db; border-radius: .5rem; background: #f9fafb; }
+    button { background: #2563eb; color: #fff; border: none; padding: .75rem 1.5rem; border-radius: .5rem; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1e40af; }
+    .add { background: #e0e7ff; color: #1e3a8a; margin-top: .75rem; }
+    .add:hover { background: #c7d2fe; }
+    h1, h2 { text-align: center; margin: 0; }
+    .header p { text-align: center; color: #6b7280; font-size: .9rem; margin: 0.25rem 0 1rem; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header">
+        <h1>Father's House Foundation</h1>
+        <p>No 18, Bhuvaneswari nagar, Mambakkam Main Road, Sithalapakkam 600126.</p>
+        <h2>Fuel Expense Claim Form</h2>
+      </div>
+      <form id="expenseForm">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem;margin-top:2rem;">
+          <div><label>Employee Name</label><input type="text" id="employeeName" required /></div>
+          <div><label>Claim Date</label><input type="date" id="claimDate" required /></div>
+          <div><label>Department</label><input type="text" id="department" /></div>
+          <div><label>Designation</label><input type="text" id="designation" /></div>
+        </div>
+        <h3 style="margin-top:2rem">Expense Entries</h3>
+        <table>
+          <thead>
+            <tr><th>Date</th><th>From</th><th>To</th><th>Purpose</th><th>Cost (INR)</th><th></th></tr>
+          </thead>
+          <tbody id="expenseEntries"></tbody>
+        </table>
+        <button type="button" id="addRowBtn" class="add">+ Add Entry</button>
+        <div style="text-align:center;margin-top:2rem;">
+          <button type="submit">Generate & Download PDF</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script>
+    document.getElementById('claimDate').valueAsDate = new Date();
+    const entries = document.getElementById('expenseEntries');
+    const formatDate = d => {
+      if (!d) return '';
+      const [y, m, day] = d.split('-');
+      return new Date(y, m - 1, day).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+    };
+
+    const addRow = () => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><input type="date" class="entry-date" required></td>
+        <td><input type="text" class="entry-from" required></td>
+        <td><input type="text" class="entry-to" required></td>
+        <td><input type="text" class="entry-purpose" required></td>
+        <td><input type="number" step="0.01" class="entry-cost" required></td>
+        <td><button type="button" class="del" style="color:red;font-weight:700;background:none;border:none">✕</button></td>`;
+      tr.querySelector('.del').onclick = () => tr.remove();
+      tr.querySelector('.entry-date').valueAsDate = new Date();
+      entries.appendChild(tr);
+    };
+
+    document.getElementById('addRowBtn').onclick = addRow;
+    addRow();
+
+    document.getElementById('expenseForm').onsubmit = e => {
+      e.preventDefault();
+      if (!entries.children.length) return alert('Add at least one entry.');
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({encoding: 'UTF-8'});
+      const name = document.getElementById('employeeName').value;
+      const date = document.getElementById('claimDate').value;
+      const dept = document.getElementById('department').value;
+      const desig = document.getElementById('designation').value;
+
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(16);
+      doc.text("Father's House Foundation", 105, 15, { align: 'center' });
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(10);
+      doc.text("No 18, Bhuvaneswari nagar, Mambakkam Main Road, Sithalapakkam 600126.", 105, 22, { align: 'center' });
+
+      doc.setFontSize(20);
+      doc.setFont('helvetica','bold');
+      doc.text('Fuel Expense Claim Form', 105, 35, { align: 'center' });
+      doc.setFontSize(12);
+      doc.text(`Claim Date: ${formatDate(date)}`, 105, 45, { align: 'center' });
+
+      doc.autoTable({
+        startY: 55,
+        body: [
+          ['Employee Name:', name],
+          ['Department:', dept],
+          ['Designation:', desig]
+        ],
+        theme: 'plain',
+        styles: { fontSize: 11, cellPadding: 2 },
+        columnStyles: { 0: { fontStyle: 'bold' } }
+      });
+
+      let rows = [];
+      let total = 0;
+      entries.querySelectorAll('tr').forEach(r => {
+        const d = r.querySelector('.entry-date').value;
+        const f = r.querySelector('.entry-from').value;
+        const t = r.querySelector('.entry-to').value;
+        const p = r.querySelector('.entry-purpose').value;
+        const c = parseFloat(r.querySelector('.entry-cost').value || '0');
+        rows.push([formatDate(d), f, t, p, `INR ${c.toFixed(2)}`]);
+        total += c;
+      });
+
+      doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 5,
+        head: [['Date', 'From', 'To', 'Purpose of Journey', 'Cost (INR)']],
+        body: rows,
+        theme: 'grid',
+        headStyles: { fillColor: [41, 128, 185], textColor: 255 }
+      });
+
+      const y = doc.lastAutoTable.finalY + 15;
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(14);
+      doc.text(`Total Amount Claimed: INR ${total.toFixed(2)}`, 14, y);
+      
+      doc.text('_________________________', 14, y + 20);
+      doc.text('Employee Signature', 14, y + 45);
+      doc.text('_________________________', 120, y + 20);
+      doc.text('Approval Signature', 120, y + 45);
+      doc.save(`Fuel_Expense_${name.replace(/\s/g, '_')}_${date}.pdf`);
+    };
+  </script>
+</body>
+</html>
